@@ -51,12 +51,14 @@ a{color:inherit}.wrap{width:min(1080px,92%);margin:auto}.nav{display:flex;justif
  </div>
  <p class="small">ملاحظة: يتطلب تثبيت التحديث موافقة المستخدم في مثبت Android. لا نطلب تعطيل حماية الجهاز.</p>
 </section>
-<section class="wrap section">
- <h2>التواصل وحقوق التطبيق</h2>
- <div class="note">للاستفسارات أو الإبلاغ عن مشكلة، تواصل مع المطوّر عبر <a href="https://github.com/mhmdsmans1988">صفحة GitHub</a> أو افتح <a href="https://github.com/mhmdsmans1988/Awqati-Updates/issues">بلاغاً في مستودع التحديثات</a>.<br><br>تطوير: <strong style="color:var(--cream)">محمد زهير منصور</strong>.<br>© <span id="year"></span> Rijal Al Fjr. جميع الحقوق محفوظة.</div>
+<section class="wrap section" id="contact">
+ <h2>تواصل مع المطوّر</h2>
+ <div class="note">للتواصل مع المطوّر والاستفسارات، تفضل بزيارة <a href="https://github.com/mhmdsmans1988">صفحة المطوّر</a>.<br><br>برمجة وتطوير: <strong style="color:var(--cream)">محمد زهير منصور</strong>.</div>
 </section>
 </main>
-<footer class="wrap"><span>Rijal Al Fjr — رجال الفجر</span><span><a href="https://github.com/mhmdsmans1988/Awqati-Updates">مستودع التطبيق والتحديثات</a></span></footer>
+<footer class="wrap" style="align-items:center">
+ <span class="brand"><span class="mark" aria-hidden="true">☾</span><span>رجال الفجر<br><small style="font-weight:500;color:var(--muted)">Rijal Al Fjr</small></span></span>
+</footer>
 <script>
 document.getElementById('year').textContent=new Date().getFullYear();
 fetch('https://api.github.com/repos/mhmdsmans1988/Awqati-Updates/releases/latest')
