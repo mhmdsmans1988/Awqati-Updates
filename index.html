@@ -63,7 +63,12 @@ a{color:inherit}.wrap{width:min(1080px,92%);margin:auto}.nav{display:flex;justif
 const repoApi='https://api.github.com/repos/mhmdsmans1988/Awqati-Updates';
 const downloadButton=document.getElementById('download');
 const countNode=document.getElementById('download-count');
-const counterApi='https://counterapi.com/api/mhmdsmans1988.github.io/download-click/fursan-al-fjr-android-apk';
+const counterBase='https://abacus.jasoncameron.dev';
+const counterNamespace='mhmdsmans1988.github.io';
+const counterKey='fursan-al-fjr-android-apk';
+const counterPath=counterBase+'/'+encodeURIComponent(counterNamespace)+'/'+encodeURIComponent(counterKey);
+const counterGetUrl=counterPath.replace(counterBase,counterBase+'/get');
+const counterHitUrl=counterPath.replace(counterBase,counterBase+'/hit');
 
 function showDownloadCount(value){
  const number=Number(value);
@@ -75,59 +80,36 @@ function showDownloadCount(value){
  countNode.textContent=display.toLocaleString('ar');
 }
 
-// CounterAPI's documented JSONP interface avoids browser CORS restrictions.
-function requestCounter(increment){
- return new Promise((resolve,reject)=>{
-  const callbackName='__counterCallback_'+Date.now()+'_'+Math.random().toString(36).slice(2);
-  const script=document.createElement('script');
-  let settled=false;
-  const timeoutId=window.setTimeout(()=>{
-   if(settled)return;
-   settled=true;
-   cleanup();
-   reject(new Error('Counter request timed out'));
-  },10000);
-  function cleanup(){
-   window.clearTimeout(timeoutId);
-   try{delete window[callbackName]}catch(error){window[callbackName]=undefined}
-   script.remove();
-  }
-  window[callbackName]=(data)=>{
-   if(settled)return;
-   settled=true;
-   cleanup();
-   if(data && data.value!==undefined)resolve(data);
-   else reject(new Error('Counter returned no value'));
-  };
-  script.onerror=()=>{
-   if(settled)return;
-   settled=true;
-   cleanup();
-   reject(new Error('Counter script failed to load'));
-  };
-  const separator=counterApi.includes('?')?'&':'?';
-  const params=[];
-  if(!increment)params.push('readOnly=true');
-  params.push('callback='+encodeURIComponent(callbackName));
-  script.src=counterApi+separator+params.join('&');
-  document.head.appendChild(script);
- });
-}
-
 // Read the shared click total without incrementing it.
-requestCounter(false).then(data=>{
- showDownloadCount(data.value);
+fetch(counterGetUrl,{
+ method:'GET',
+ cache:'no-store'
+}).then(async response=>{
+ if(response.status===404){
+  showDownloadCount(0);
+  return null;
+ }
+ if(!response.ok)throw new Error('Counter read failed');
+ return response.json();
+}).then(data=>{
+ if(data && data.value!==undefined)showDownloadCount(data.value);
 }).catch(error=>{
- countNode.textContent='تعذر الاتصال بالعداد';
+ if(!countNode.dataset.value)countNode.textContent='تعذر الاتصال بالعداد';
  console.warn('Download counter read failed:',error);
 });
 
-// Record every Android download-button press; the APK link still opens immediately.
+// Record every Android download-button press; keep the APK navigation immediate.
 downloadButton.addEventListener('click',()=>{
  const current=Number(countNode.dataset.value);
  if(Number.isFinite(current))showDownloadCount(current+1);
- requestCounter(true).then(data=>{
-  showDownloadCount(data.value);
+ fetch(counterHitUrl,{
+  method:'GET',
+  cache:'no-store',
+  keepalive:true
+ }).then(async response=>{
+  if(!response.ok)throw new Error('Counter increment failed');
+  const data=await response.json();
+  if(data && data.value!==undefined)showDownloadCount(data.value);
  }).catch(error=>{
   console.warn('Download counter increment failed:',error);
  });
