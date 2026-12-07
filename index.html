@@ -61,26 +61,55 @@ a{color:inherit}.wrap{width:min(1080px,92%);margin:auto}.nav{display:flex;justif
 </footer>
 <script>
 const repoApi='https://api.github.com/repos/mhmdsmans1988/Awqati-Updates';
-fetch(repoApi+'/releases/latest')
- .then(r=>{if(!r.ok)throw new Error('release');return r.json()})
- .then(d=>{const a=(d.assets||[]).find(x=>x.name==='Awqati.apk');if(a){document.getElementById('download').href=a.browser_download_url}})
- .catch(()=>{});
-(async()=>{
+const countNode=document.getElementById('download-count');
+const downloadButton=document.getElementById('download');
+let lastStatsRefresh=0;
+let statsRefreshInFlight=false;
+
+async function refreshDownloadStats(){
+ const now=Date.now();
+ if(statsRefreshInFlight || now-lastStatsRefresh<8000)return;
+ statsRefreshInFlight=true;
+ lastStatsRefresh=now;
  try{
-  let page=1,total=0,releases;
+  let page=1,totalDownloads=0,releases;
   do{
-   const response=await fetch(repoApi+'/releases?per_page=100&page='+page);
-   if(!response.ok)throw new Error('downloads');
+   const response=await fetch(repoApi+'/releases?per_page=100&page='+page,{
+    headers:{Accept:'application/vnd.github+json'},
+    cache:'no-store'
+   });
+   if(!response.ok)throw new Error('GitHub releases request failed');
    releases=await response.json();
    for(const release of releases){
     for(const asset of (release.assets||[])){
-     if(asset.name==='Awqati.apk')total+=Number(asset.download_count)||0;
+     if(asset.name==='Awqati.apk'){
+      totalDownloads+=Number(asset.download_count)||0;
+      if(page===1 && !downloadButton.dataset.directLink){
+       downloadButton.href=asset.browser_download_url;
+       downloadButton.dataset.directLink='true';
+      }
+     }
     }
    }
    page++;
   }while(releases.length===100);
-  document.getElementById('download-count').textContent=total.toLocaleString('ar');
- }catch(error){document.getElementById('download-count').textContent='غير متاح حالياً'}
-})();
+  countNode.textContent=totalDownloads.toLocaleString('ar');
+ }catch(error){
+  if(countNode.textContent==='جارٍ التحميل…'){
+   countNode.textContent='غير متاح حالياً';
+  }
+ }finally{
+  statsRefreshInFlight=false;
+ }
+}
+
+refreshDownloadStats();
+
+// Refresh the GitHub download total when the visitor returns from the download.
+window.addEventListener('pageshow',refreshDownloadStats);
+window.addEventListener('focus',refreshDownloadStats);
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='visible')refreshDownloadStats();
+});
 </script>
 </body></html>
