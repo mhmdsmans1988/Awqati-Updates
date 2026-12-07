@@ -24,7 +24,7 @@ a{color:inherit}.wrap{width:min(1080px,92%);margin:auto}.nav{display:flex;justif
   <div class="eyebrow">رفيقك اليومي للعبادة</div>
   <h1>فرسان الفجر</h1>
   <p>تطبيق أندرويد لمتابعة مواقيت الصلاة، ومعرفة الصلاة القادمة والعد التنازلي لها، مع تنبيهات وطقس وثيمات متعددة. مجاني وسهل الاستخدام.</p>
-  <div class="actions"><a class="btn primary platform-btn" id="download" href="https://github.com/mhmdsmans1988/Awqati-Updates/releases/download/v16/Awqati.apk">Android · تحميل APK مجاناً</a><span class="btn platform-btn ios" aria-disabled="true">iPhone · iOS<small>قريباً</small></span></div><div class="download-count" aria-live="polite">⬇️ إجمالي مرات تحميل التطبيق: <strong id="download-count">جارٍ التحميل…</strong></div>
+  <div class="actions"><a class="btn primary platform-btn" id="download" href="https://github.com/mhmdsmans1988/Awqati-Updates/releases/download/v16/Awqati.apk">Android · تحميل APK مجاناً</a><span class="btn platform-btn ios" aria-disabled="true">iPhone · iOS<small>قريباً</small></span></div><div class="download-count" aria-live="polite">⬇️ عدد ضغطات زر تحميل التطبيق: <strong id="download-count">جارٍ التحميل…</strong></div>
  </div>
  <div class="phone-wrap" aria-label="معاينة توضيحية لواجهة التطبيق">
   <div class="phone"><div class="phone-top"><span>فرسان الفجر</span><span>☰</span></div><div class="sun">☀️</div><div class="city">مواقيت الصلاة</div><div class="time">05:18</div><div class="next"><b>الصلاة القادمة</b><div style="font-size:1.5rem;font-weight:800">الفجر</div><div>العد التنازلي للصلاة القادمة</div></div><div class="prayers"><span>الفجر<b>05:18</b></span><span>الشروق<b>06:42</b></span><span>الظهر<b>12:15</b></span><span>العصر<b>15:10</b></span><span>المغرب<b>17:32</b></span></div><p style="text-align:center;font-size:.75rem;color:#64796f;margin-top:25px">معاينة توضيحية للتصميم</p></div>
@@ -61,55 +61,67 @@ a{color:inherit}.wrap{width:min(1080px,92%);margin:auto}.nav{display:flex;justif
 </footer>
 <script>
 const repoApi='https://api.github.com/repos/mhmdsmans1988/Awqati-Updates';
-const countNode=document.getElementById('download-count');
 const downloadButton=document.getElementById('download');
-let lastStatsRefresh=0;
-let statsRefreshInFlight=false;
+const countNode=document.getElementById('download-count');
+const counterApi='https://counterapi.com/api/mhmdsmans1988.github.io/download-click/fursan-al-fjr-android-apk';
 
-async function refreshDownloadStats(){
- const now=Date.now();
- if(statsRefreshInFlight || now-lastStatsRefresh<8000)return;
- statsRefreshInFlight=true;
- lastStatsRefresh=now;
- try{
-  let page=1,totalDownloads=0,releases;
-  do{
-   const response=await fetch(repoApi+'/releases?per_page=100&page='+page,{
-    headers:{Accept:'application/vnd.github+json'},
-    cache:'no-store'
-   });
-   if(!response.ok)throw new Error('GitHub releases request failed');
-   releases=await response.json();
-   for(const release of releases){
-    for(const asset of (release.assets||[])){
-     if(asset.name==='Awqati.apk'){
-      totalDownloads+=Number(asset.download_count)||0;
-      if(page===1 && !downloadButton.dataset.directLink){
-       downloadButton.href=asset.browser_download_url;
-       downloadButton.dataset.directLink='true';
-      }
-     }
-    }
-   }
-   page++;
-  }while(releases.length===100);
-  countNode.textContent=totalDownloads.toLocaleString('ar');
- }catch(error){
-  if(countNode.textContent==='جارٍ التحميل…'){
-   countNode.textContent='غير متاح حالياً';
-  }
- }finally{
-  statsRefreshInFlight=false;
- }
+function showDownloadCount(value){
+ const number=Number(value);
+ if(!Number.isFinite(number))return;
+ const safe=Math.max(0,number);
+ const current=Number(countNode.dataset.value);
+ const display=Number.isFinite(current)?Math.max(current,safe):safe;
+ countNode.dataset.value=String(display);
+ countNode.textContent=display.toLocaleString('ar');
 }
 
-refreshDownloadStats();
-
-// Refresh the GitHub download total when the visitor returns from the download.
-window.addEventListener('pageshow',refreshDownloadStats);
-window.addEventListener('focus',refreshDownloadStats);
-document.addEventListener('visibilitychange',()=>{
- if(document.visibilityState==='visible')refreshDownloadStats();
+// Read the shared click total without incrementing it.
+fetch(counterApi+'?readOnly=true',{
+ method:'GET',
+ mode:'cors',
+ cache:'no-store'
+}).then(async response=>{
+ if(response.status===404){
+  showDownloadCount(0);
+  return null;
+ }
+ if(!response.ok)throw new Error('Counter read failed');
+ return response.json();
+}).then(data=>{
+ if(data && data.value!==undefined)showDownloadCount(data.value);
+}).catch(()=>{
+ if(!countNode.dataset.value)countNode.textContent='غير متاح حالياً';
 });
+
+// Count every real press while allowing the APK link to open immediately.
+// keepalive lets the request continue while the browser starts the download.
+downloadButton.addEventListener('click',()=>{
+ const current=Number(countNode.dataset.value);
+ if(Number.isFinite(current))showDownloadCount(current+1);
+ fetch(counterApi,{
+  method:'GET',
+  mode:'cors',
+  cache:'no-store',
+  keepalive:true
+ }).then(response=>{
+  if(!response.ok)throw new Error('Counter increment failed');
+  return response.json();
+ }).then(data=>{
+  if(data && data.value!==undefined)showDownloadCount(data.value);
+ }).catch(()=>{});
+});
+
+// Keep the APK URL pointed at the newest GitHub release. The direct link in
+// the HTML remains available immediately while this lookup completes.
+fetch(repoApi+'/releases/latest',{
+ headers:{Accept:'application/vnd.github+json'},
+ cache:'no-store'
+}).then(response=>{
+ if(!response.ok)throw new Error('Release lookup failed');
+ return response.json();
+}).then(release=>{
+ const asset=(release.assets||[]).find(item=>item.name==='Awqati.apk');
+ if(asset && asset.browser_download_url)downloadButton.href=asset.browser_download_url;
+}).catch(()=>{});
 </script>
 </body></html>
