@@ -66,9 +66,9 @@ const countNode=document.getElementById('download-count');
 const counterBase='https://abacus.jasoncameron.dev';
 const counterNamespace='mhmdsmans1988.github.io';
 const counterKey='fursan-al-fjr-android-apk';
-const counterPath=counterBase+'/'+encodeURIComponent(counterNamespace)+'/'+encodeURIComponent(counterKey);
-const counterGetUrl=counterPath.replace(counterBase,counterBase+'/get');
-const counterHitUrl=counterPath.replace(counterBase,counterBase+'/hit');
+const counterRoot=counterBase+'/'+encodeURIComponent(counterNamespace)+'/'+encodeURIComponent(counterKey);
+const counterGetUrl=counterBase+'/get/'+encodeURIComponent(counterNamespace)+'/'+encodeURIComponent(counterKey);
+const counterHitUrl=counterBase+'/hit/'+encodeURIComponent(counterNamespace)+'/'+encodeURIComponent(counterKey);
 
 function showDownloadCount(value){
  const number=Number(value);
@@ -80,36 +80,57 @@ function showDownloadCount(value){
  countNode.textContent=display.toLocaleString('ar');
 }
 
-// Read the shared click total without incrementing it.
-fetch(counterGetUrl,{
- method:'GET',
- cache:'no-store'
-}).then(async response=>{
- if(response.status===404){
-  showDownloadCount(0);
-  return null;
- }
- if(!response.ok)throw new Error('Counter read failed');
- return response.json();
-}).then(data=>{
- if(data && data.value!==undefined)showDownloadCount(data.value);
+// Abacus explicitly supports JSONP on both /get and /hit, avoiding CORS fetch issues.
+function requestCounter(url){
+ return new Promise((resolve,reject)=>{
+  const callbackName='abacusCounter_'+Date.now()+'_'+Math.random().toString(36).slice(2);
+  const script=document.createElement('script');
+  let done=false;
+  const timeoutId=window.setTimeout(()=>{
+   if(done)return;
+   done=true;
+   cleanup();
+   reject(new Error('Counter request timed out'));
+  },8000);
+  function cleanup(){
+   window.clearTimeout(timeoutId);
+   try{delete window[callbackName]}catch(error){window[callbackName]=undefined}
+   script.remove();
+  }
+  window[callbackName]=(data)=>{
+   if(done)return;
+   done=true;
+   cleanup();
+   if(data && Number.isFinite(Number(data.value)))resolve(data);
+   else reject(new Error('Counter returned no numeric value'));
+  };
+  script.onerror=()=>{
+   if(done)return;
+   done=true;
+   cleanup();
+   reject(new Error('Counter JSONP script failed'));
+  };
+  script.src=url+(url.includes('?')?'&':'?')+'callback='+encodeURIComponent(callbackName);
+  document.head.appendChild(script);
+ });
+}
+
+// Show a useful initial value while the remote counter is loading.
+countNode.textContent='0';
+countNode.dataset.value='0';
+
+requestCounter(counterGetUrl).then(data=>{
+ showDownloadCount(data.value);
 }).catch(error=>{
- if(!countNode.dataset.value)countNode.textContent='تعذر الاتصال بالعداد';
+ // A new /get key can be missing until its first /hit creates it.
  console.warn('Download counter read failed:',error);
 });
 
-// Record every Android download-button press; keep the APK navigation immediate.
 downloadButton.addEventListener('click',()=>{
  const current=Number(countNode.dataset.value);
  if(Number.isFinite(current))showDownloadCount(current+1);
- fetch(counterHitUrl,{
-  method:'GET',
-  cache:'no-store',
-  keepalive:true
- }).then(async response=>{
-  if(!response.ok)throw new Error('Counter increment failed');
-  const data=await response.json();
-  if(data && data.value!==undefined)showDownloadCount(data.value);
+ requestCounter(counterHitUrl).then(data=>{
+  showDownloadCount(data.value);
  }).catch(error=>{
   console.warn('Download counter increment failed:',error);
  });
